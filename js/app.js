@@ -54,7 +54,7 @@ CC.app = (() => {
       h('div', { class: 'brand' }, h('button', { class: 'brand-logo', type: 'button', 'aria-label': 'Hide sidebar', title: 'Hide sidebar (☰ brings it back)', onClick: hideSidebar }, '🎮'), h('div', null, h('div', { class: 'brand-name' }, 'Creator HQ'), h('div', { class: 'brand-sub' }, 'Command Center'))),
       h('button', { class: 'btn btn-primary quick-add', onClick: (e) => menu(e, CC.components.QUICK_ADD) }, '＋ Quick Add'),
       els.nav,
-      h('div', { class: 'sidebar-foot' }, h('button', { class: 'btn btn-ghost btn-sm', onClick: toggleTheme, title: 'Toggle dark/light mode' }, '🌗 Theme')));
+      h('div', { class: 'sidebar-foot' }, h('button', { class: 'btn btn-ghost btn-sm', onClick: toggleTheme, title: 'Switch theme: dark → light → pink' }, '🌗 Theme')));
 
     els.search = h('input', { class: 'search-input', type: 'search', placeholder: 'Search games, projects, ideas, notes, tags…  (Ctrl+K)', 'aria-label': 'Global search', onInput: () => renderSearch(), onFocus: () => renderSearch(), onKeydown: searchKeys });
     els.searchResults = h('div', { class: 'search-results', role: 'listbox' });
@@ -111,7 +111,7 @@ CC.app = (() => {
 
   // ---- Theme / radar ------------------------------------------------------------------------------------------
   const applyTheme = () => { document.documentElement.dataset.theme = CC.settings().theme; };
-  const toggleTheme = () => { CC.updateSettings({ theme: CC.settings().theme === 'dark' ? 'light' : 'dark' }); applyTheme(); };
+  const toggleTheme = () => { CC.updateSettings({ theme: { dark: 'light', light: 'pink' }[CC.settings().theme] || 'dark' }); applyTheme(); };
   const isNarrow = () => window.innerWidth < 1280;
   const toggleRadar = (force) => {
     if (isNarrow()) radarOpenMobile = force !== undefined ? force : !radarOpenMobile;

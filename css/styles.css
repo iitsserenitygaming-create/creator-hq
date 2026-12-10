@@ -43,6 +43,22 @@
   --overdue-bg: #fee2e2;
   color-scheme: light;
 }
+/* Pink: a light theme tinted pink. Only the surfaces and the accent change; state colors (green → red) stay. */
+:root[data-theme="pink"] {
+  --bg: #fdeef4;
+  --surface: #fffafc;
+  --surface-2: #fce7f0;
+  --surface-3: #f8d5e4;
+  --border: #f3cbdc;
+  --text: #2d1621;
+  --muted: #8a5d71;
+  --accent: #db2777;
+  --accent-2: #c026d3;
+  --accent-soft: rgba(219, 39, 119, 0.12);
+  --shadow: 0 8px 30px rgba(150, 40, 90, 0.12);
+  --overdue-bg: #fee2e2;
+  color-scheme: light;
+}
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -719,7 +735,7 @@ button.pg-tl-row:hover { background: var(--surface-3); }
 /* Vision board */
 .pg-hero { display: flex; gap: 18px; align-items: center; padding: 22px 24px; border-radius: var(--radius); background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 35%, var(--surface)), color-mix(in srgb, var(--accent-2) 22%, var(--surface))); }
 .pg-hero-year { font-size: 56px; font-weight: 900; letter-spacing: -0.04em; line-height: 1; background: linear-gradient(135deg, #fff, color-mix(in srgb, var(--accent-2) 60%, #fff)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-:root[data-theme="light"] .pg-hero-year { background: linear-gradient(135deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; }
+:root[data-theme="light"] .pg-hero-year, :root[data-theme="pink"] .pg-hero-year { background: linear-gradient(135deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; }
 .pg-hero-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .pg-hero-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; }
 .pg-hero-count { text-transform: none; letter-spacing: 0; font-weight: 600; }

@@ -205,7 +205,7 @@ CC.views.settings = (() => {
 
     el.appendChild(h('section', { class: 'panel settings' }, h('h2', null, '🎨 General'),
       h('div', { class: 'settings-grid' },
-        field('Theme', select([{ key: 'dark', label: '🌙 Dark' }, { key: 'light', label: '☀️ Light' }], s.theme, { onChange: (e) => { set({ theme: e.target.value }); CC.app.applyTheme(); } })),
+        field('Theme', select([{ key: 'dark', label: '🌙 Dark' }, { key: 'light', label: '☀️ Light' }, { key: 'pink', label: '🌸 Pink' }], s.theme, { onChange: (e) => { set({ theme: e.target.value }); CC.app.applyTheme(); } })),
         field('Default calendar view', select([{ key: 'month', label: 'Month' }, { key: 'week', label: 'Week' }, { key: 'day', label: 'Day' }], s.defaultCalendarView, { onChange: (e) => { set({ defaultCalendarView: e.target.value }); CC.viewkit.viewState('calendar', {}).view = e.target.value; } })),
         field('Week starts on', select([{ key: '0', label: 'Sunday' }, { key: '1', label: 'Monday' }], String(s.weekStartsOn), { onChange: (e) => set({ weekStartsOn: Number(e.target.value) }) }))),
       field('Default platforms for new projects', chipToggle(CC.PLATFORMS.map((p) => ({ key: p.key, label: p.label, icon: p.icon })), s.defaultPlatforms, (v) => set({ defaultPlatforms: v }))),
