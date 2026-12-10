@@ -26,6 +26,13 @@ CC.app = (() => {
   let route = { name: 'home', params: {} };
   let navOpen = false;
   let radarOpenMobile = false;
+  // Per-device (not synced): tapping the 🎮 logo hides the sidebar; ☰ brings it back.
+  let sidebarHidden = false;
+  try { sidebarHidden = localStorage.getItem('cc.sidebarHidden') === '1'; } catch { /* storage blocked */ }
+  const isOverlayNav = () => window.innerWidth <= 760;
+  const setSidebarHidden = (v) => { sidebarHidden = v; try { localStorage.setItem('cc.sidebarHidden', v ? '1' : '0'); } catch { /* storage blocked */ } };
+  const toggleNav = () => { if (isOverlayNav()) navOpen = !navOpen; else setSidebarHidden(!sidebarHidden); render(); };
+  const hideSidebar = () => { if (isOverlayNav()) navOpen = false; else setSidebarHidden(true); render(); };
 
   // ---- Routing (hash based so it works from file://) ------------------------------------------------------
   const parseHash = () => {
@@ -44,7 +51,7 @@ CC.app = (() => {
     clear(app);
     els.nav = h('nav', { class: 'nav-list', 'aria-label': 'Main' });
     els.sidebar = h('aside', { class: 'sidebar' },
-      h('div', { class: 'brand' }, h('span', { class: 'brand-logo' }, '🎮'), h('div', null, h('div', { class: 'brand-name' }, 'Creator HQ'), h('div', { class: 'brand-sub' }, 'Command Center'))),
+      h('div', { class: 'brand' }, h('button', { class: 'brand-logo', type: 'button', 'aria-label': 'Hide sidebar', title: 'Hide sidebar (☰ brings it back)', onClick: hideSidebar }, '🎮'), h('div', null, h('div', { class: 'brand-name' }, 'Creator HQ'), h('div', { class: 'brand-sub' }, 'Command Center'))),
       h('button', { class: 'btn btn-primary quick-add', onClick: (e) => menu(e, CC.components.QUICK_ADD) }, '＋ Quick Add'),
       els.nav,
       h('div', { class: 'sidebar-foot' }, h('button', { class: 'btn btn-ghost btn-sm', onClick: toggleTheme, title: 'Toggle dark/light mode' }, '🌗 Theme')));
@@ -56,7 +63,7 @@ CC.app = (() => {
     els.bell = h('button', { class: 'icon-btn bell', 'aria-label': 'Notifications', onClick: (e) => { e.stopPropagation(); CC.radar.openNotifications(els.bell); } }, '🔔', h('span', { class: 'bell-count' }));
     els.radarBtn = h('button', { class: 'icon-btn radar-btn', 'aria-label': 'Toggle Content Radar', title: 'Content Radar', onClick: () => toggleRadar() }, '📡', h('span', { class: 'bell-count' }));
     els.topbar = h('header', { class: 'topbar' },
-      h('button', { class: 'icon-btn hamburger', 'aria-label': 'Open navigation', onClick: () => { navOpen = !navOpen; render(); } }, '☰'),
+      h('button', { class: 'icon-btn hamburger', 'aria-label': 'Show or hide navigation', title: 'Show / hide sidebar', onClick: toggleNav }, '☰'),
       h('div', { class: 'search-wrap' }, els.search, els.searchResults),
       els.saveState, els.syncState, els.bell, els.radarBtn);
     els.view = h('main', { class: 'view', id: 'view', tabindex: '-1' });
@@ -164,6 +171,7 @@ CC.app = (() => {
     document.body.classList.toggle('radar-collapsed', s.radarCollapsed);
     document.body.classList.toggle('radar-open-mobile', radarOpenMobile);
     document.body.classList.toggle('nav-open', navOpen);
+    document.body.classList.toggle('sidebar-hidden', sidebarHidden);
     renderNav();
     CC.radar.render(els.radar);
     const unseen = CC.radar.unseenCount();
