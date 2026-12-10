@@ -20,9 +20,32 @@ CC.progressLog = (() => {
     const platHost = h('div');
     const drawPlatforms = () => { CC.ui.clear(platHost).appendChild(chipToggle(platformOpts, platforms, (val) => { platforms = val; })); };
     drawPlatforms();
+    // Content Calendar link: published kinds show up on the calendar. If it was already planned there, pick
+    // that item so it gets marked Published instead of showing up twice.
+    const planHost = h('div');
+    let planSel = null;
+    const drawPlan = () => {
+      CC.ui.clear(planHost);
+      planSel = null;
+      if (!CC.PUBLISH_KINDS.includes(kind)) {
+        planHost.appendChild(h('p', { class: 'muted-text sm' }, '📅 Only published things (videos, Shorts, streams, posts) go on the Content Calendar. This stays in your log.'));
+        return;
+      }
+      const date = dateIn.value || D.today();
+      const matches = P.plannedMatches(kind, date);
+      const linked = existing && existing.projectId && st.get('projects', existing.projectId);
+      if (linked && !matches.some((p) => p.id === linked.id)) matches.unshift(linked);
+      const sameDay = matches.filter((p) => p.scheduledDate === date);
+      const pick = linked ? linked.id : sameDay.length === 1 ? sameDay[0].id : '';
+      planSel = select([{ key: '', label: '➕ No — add it to the calendar as a new published item' },
+        ...matches.map((p) => ({ key: p.id, label: `✅ Yes, it was: ${CC.typeInfo(p.type).icon} ${p.title} (${p.scheduledDate ? 'planned ' + D.fmt(p.scheduledDate) : 'not scheduled'})` }))], pick);
+      planHost.appendChild(field('Was this planned on your Content Calendar?', planSel,
+        matches.length ? 'Pick it and it gets marked Published on this day, so it isn\'t on the calendar twice' : 'Nothing planned matches, so it will show on the calendar as published'));
+    };
     kindSel.addEventListener('change', () => {
       kind = kindSel.value;
       if (!existing) { platforms = [...kindInfo(kind).platforms]; drawPlatforms(); }
+      drawPlan();
     });
     const chans = P.channels();
     const chanSel = select([{ key: '', label: '— Any / not specific —' }, ...chans.map((c) => ({ key: c.id, label: `${CC.platformInfo(c.platform).icon} ${c.name}` }))], v.channelId || '');
@@ -30,6 +53,8 @@ CC.progressLog = (() => {
     const dateIn = h('input', { class: 'input', type: 'date', value: v.date || D.today() });
     const startIn = h('input', { class: 'input', type: 'time', value: v.start || '' });
     const endIn = h('input', { class: 'input', type: 'time', value: v.end || '' });
+    dateIn.addEventListener('change', () => drawPlan());
+    drawPlan();
     const countIn = h('input', { class: 'input', type: 'number', min: 1, step: 1, value: v.count || 1, inputmode: 'numeric' });
     const noteIn = h('textarea', { class: 'input', rows: 2, value: v.note || '', placeholder: 'Optional note — how it went, what to try next…' });
 
@@ -86,6 +111,7 @@ CC.progressLog = (() => {
         h('div', { class: 'form-cell half' }, field('To', endIn, 'Optional — when you stopped')),
         h('div', { class: 'form-cell' }, field('Posted to', platHost, 'Pick every platform it went to')),
         h('div', { class: 'form-cell' }, field('Title', titleIn)),
+        h('div', { class: 'form-cell' }, planHost),
         h('div', { class: 'form-cell' }, field('Thumbnail / screenshot', picHost, 'Optional — so you can see what you dropped that day')),
         chans.length ? h('div', { class: 'form-cell half' }, field('Channel / page', chanSel)) : null,
         h('div', { class: 'form-cell half' }, field('How many', countIn, 'e.g. 3 Shorts in one go')),
@@ -96,12 +122,16 @@ CC.progressLog = (() => {
         { label: existing ? 'Save' : 'Log it', primary: true, run: (close) => {
           if (loading) return toast('Still adding the image — one sec…');
           const vals = { kind, date: dateIn.value || D.today(), platforms, channelId: chanSel.value || null, title: titleIn.value.trim(), count: countIn.value, start: startIn.value || null, end: endIn.value || null, note: noteIn.value.trim(), ...picVals() };
+          const published = CC.PUBLISH_KINDS.includes(kind);
+          vals.projectId = published && planSel && planSel.value ? planSel.value : null;
+          if (vals.projectId && !vals.title) vals.title = (st.get('projects', vals.projectId) || {}).title || '';
           if (existing) P.updateActivity(existing.id, vals);
           else P.logActivity(vals);
+          if (vals.projectId) P.publishPlanned(vals.projectId, vals.date);
           close();
           if (!existing) {
             const streak = P.activeStreak();
-            toast(`${kindInfo(kind).icon} Logged!${streak > 1 ? ` 🔥 ${streak}-day streak` : ''}`, { tone: 'success' });
+            toast(`${kindInfo(kind).icon} Logged!${published ? ' 📅 On your calendar as published.' : ''}${streak > 1 ? ` 🔥 ${streak}-day streak` : ''}`, { tone: 'success' });
           }
         } },
       ].filter(Boolean),

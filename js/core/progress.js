@@ -35,8 +35,11 @@ CC.LOG_KINDS = [
   { key: 'community', label: 'Engaged with community', short: 'Community', icon: '💜', platforms: [] },
   { key: 'custom', label: 'Something else', short: 'Other', icon: '✨', platforms: [] },
 ];
-// Kinds that count as "published something" for the upload streak.
+// Kinds that count as "published something" for the upload streak. These (and only these) also appear on the
+// Content Calendar as done items: the calendar is the plan, the log is what actually went out. One-way only.
 CC.PUBLISH_KINDS = ['video', 'short', 'stream', 'post'];
+// Which planned project types a published log kind can stand for ("I posted the Short I had planned").
+CC.LOG_KIND_PROJECT_TYPES = { video: ['video', 'collab', 'sponsor', 'other'], short: ['short', 'tiktok', 'reel', 'clip'], stream: ['stream'], post: ['post'] };
 
 CC.VISION_YEAR_DEFAULT = 2027;
 
@@ -149,6 +152,29 @@ CC.progress = (() => {
     return st.put('habitlog', next);
   };
   const removeActivity = (id) => st.remove('habitlog', id);
+
+  // ---- Log → Content Calendar ----------------------------------------------------------------------------------
+  // Unfinished planned projects a published log entry could be, closest scheduled date first (unscheduled last).
+  const plannedMatches = (kind, date) => {
+    const types = CC.LOG_KIND_PROJECT_TYPES[kind];
+    if (!types) return [];
+    const dist = (p) => (p.scheduledDate ? Math.abs(D.diffDays(p.scheduledDate, date)) : 999);
+    return st.all('projects')
+      .filter((p) => types.includes(p.type) && !CC.logic.isProjectDone(p) && (!p.scheduledDate || dist(p) <= 30))
+      .sort((a, b) => dist(a) - dist(b) || (a.title < b.title ? -1 : 1))
+      .slice(0, 15);
+  };
+  // "This log entry IS that planned item": mark the project Published on the day it actually went out.
+  const publishPlanned = (projectId, date) => {
+    const p = st.get('projects', projectId);
+    if (!p) return;
+    const patch = {};
+    if (!CC.atLeast(p, 'published')) patch.status = 'published';
+    if (p.scheduledDate !== date) patch.scheduledDate = date;
+    if (Object.keys(patch).length) CC.actions.updateProject(projectId, patch);
+  };
+  // Published log entries the calendar shows on their own (linked ones are shown through their project).
+  const calendarEntries = (from, to) => logEntries().filter((e) => CC.PUBLISH_KINDS.includes(e.kind) && !(e.projectId && st.get('projects', e.projectId)) && D.inRange(e.date, from, to));
 
   // ---- Time tracking ------------------------------------------------------------------------------------------
   const pad = (n) => String(n).padStart(2, '0');
@@ -372,6 +398,7 @@ CC.progress = (() => {
     channels, createChannel, updateChannel, deleteChannel, reorderChannels,
     snapshots, logMetrics, deleteSnapshot, series, latest, change, goalInfo, lastLoggedDate,
     logEntries, logActivity, updateActivity, removeActivity,
+    plannedMatches, publishPlanned, calendarEntries,
     minutesOf, fmtDuration, timer, startTimer, stopTimer, cancelTimer, dayRecap,
     habits, createHabit, updateHabit, deleteHabit, isChecked, toggleHabit, habitWeekCount, habitStreak,
     dayTotals, publishStreak, activeStreak, summary,

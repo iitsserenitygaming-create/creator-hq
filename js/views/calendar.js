@@ -39,6 +39,15 @@ CC.views.calendar = (() => {
         out.push({ coll: 'events', id: e.id, kind: 'event', date: e.date, time: e.time, title: e.title, icon: k.icon, color: k.color, typeLabel: k.label, rec: e, done: false, level: 'none' });
       });
     }
+    // Things you logged as published in the Daily Log (Progression). They're facts, not plans: done, and not
+    // draggable. The calendar never writes back into the log.
+    if (s.showDone && !projectFilterOn) {
+      CC.progress.calendarEntries(from, to).forEach((e) => {
+        const k = CC.byKey(CC.LOG_KINDS, e.kind) || {};
+        const label = `${k.short}${e.count > 1 ? ` ×${e.count}` : ''}`;
+        out.push({ coll: 'habitlog', id: e.id, kind: 'logged', date: e.date, time: e.start, title: e.title ? `${label}: ${e.title}` : `${k.label}${e.count > 1 ? ` ×${e.count}` : ''}`, icon: k.icon, color: '#22c55e', typeLabel: 'Published (from your log)', rec: e, done: true, level: 'none', locked: true });
+      });
+    }
     if (s.showReleases && !projectFilterOn) {
       st.all('releases').filter((r) => !r.ignored && D.inRange(r.releaseDate, from, to)).forEach((r) => out.push({ coll: 'releases', id: r.id, kind: 'release', date: r.releaseDate, time: r.releaseTime, title: r.title, icon: '🚀', color: '#0ea5e9', typeLabel: (CC.byKey(CC.RELEASE_KINDS, r.kind) || {}).label, rec: r, done: false, level: 'none', locked: true }));
     }
@@ -47,12 +56,13 @@ CC.views.calendar = (() => {
 
   const entryEl = (e, { full } = {}) => {
     const game = e.coll === 'projects' ? st.get('games', e.rec.gameId) : null;
+    const openIt = () => (e.coll === 'habitlog' ? CC.progressLog.logForm({}, e.rec) : CC.drawer.open(e.coll, e.id));
     const el = h('div', {
       class: ['cal-item', `urg-${e.level}`, e.done && 'is-done', e.locked && 'no-drag', `kind-${e.kind}`], style: { '--type-color': e.color }, tabindex: '0', role: 'button',
-      title: `${e.title}${e.time ? ' · ' + D.fmtTime(e.time) : ''}${e.locked ? ' (release dates are edited on the Game Releases page)' : ''}`,
+      title: `${e.title}${e.time ? ' · ' + D.fmtTime(e.time) : ''}${e.locked ? (e.coll === 'habitlog' ? ' (logged in Progression → Daily Log; click to edit)' : ' (release dates are edited on the Game Releases page)') : ''}`,
       dataset: { id: e.id, coll: e.coll, kind: e.kind },
-      onClick: () => CC.drawer.open(e.coll, e.id),
-      onKeydown: (ev) => ev.key === 'Enter' && CC.drawer.open(e.coll, e.id),
+      onClick: openIt,
+      onKeydown: (ev) => ev.key === 'Enter' && openIt(),
       onContextmenu: (ev) => e.coll === 'projects' && CC.components.projectMenu(ev, e.rec),
     },
       h('span', { class: 'cal-icon' }, e.icon),
@@ -65,6 +75,10 @@ CC.views.calendar = (() => {
       }
       C().thumbDropTarget(el, e.id);
     }
+    if (e.kind === 'logged' && e.rec.image) {
+      el.classList.add('has-thumb');
+      el.prepend(h('img', { class: 'cal-thumb', src: CC.progress.imageUrl(e.rec), alt: '', loading: 'lazy', draggable: 'false' }));
+    }
     if (full) {
       el.classList.add('full');
       el.appendChild(h('div', { class: 'cal-meta' },
@@ -73,7 +87,9 @@ CC.views.calendar = (() => {
         e.coll === 'projects' ? CC.ui.stageBadge(e.rec) : null,
         e.coll === 'projects' ? CC.ui.platformIcons(e.rec.platforms) : null,
         e.coll === 'projects' ? CC.ui.thumbBadge(e.rec) : null,
-        e.kind !== 'event' && e.kind !== 'release' ? CC.ui.urgencyBadge(e.kind === 'task' ? e.rec.dueDate : L.projectDue(e.rec), e.done) : null));
+        e.kind === 'logged' ? CC.ui.platformIcons(e.rec.platforms) : null,
+        e.kind === 'logged' ? badge('PUBLISHED', 'green') : null,
+        !['event', 'release', 'logged'].includes(e.kind) ? CC.ui.urgencyBadge(e.kind === 'task' ? e.rec.dueDate : L.projectDue(e.rec), e.done) : null));
     }
     return el;
   };
