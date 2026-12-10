@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Creator Command Center</title>
+  <!-- iPad / phone: "Add to Home Screen" opens it full-screen like an app -->
+  <meta name="theme-color" content="#0e1016" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Creator HQ" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>ðŸŽ®</text></svg>" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app"><div class="boot">Loading your command centerâ€¦</div></div>
+  <div id="drawer" class="drawer"></div>
+  <noscript>This app needs JavaScript enabled.</noscript>
+
+  <!-- Drag and drop library (vendored so the app works offline) -->
+  <script src="vendor/Sortable.min.js"></script>
+  <!-- Core: definitions, dates, storage, business logic, mutations -->
+  <script src="js/core/constants.js"></script>
+  <script src="js/core/dates.js"></script>
+  <script src="js/core/db.js"></script>
+  <script src="js/core/sync-config.js"></script>
+  <script src="js/core/sync.js"></script>
+  <script src="js/core/logic.js"></script>
+  <script src="js/core/actions.js"></script>
+  <script src="js/core/seed.js"></script>
+  <script src="js/core/progress.js"></script>
+  <!-- UI building blocks -->
+  <script src="js/ui/ui.js"></script>
+  <script src="js/ui/components.js"></script>
+  <script src="js/ui/drawer.js"></script>
+  <script src="js/ui/radar.js"></script>
+  <!-- Pages -->
+  <script src="js/app.js"></script>
+  <script src="js/views/common.js"></script>
+  <script src="js/views/home.js"></script>
+  <script src="js/views/calendar.js"></script>
+  <script src="js/views/releases.js"></script>
+  <script src="js/views/library.js"></script>
+  <script src="js/views/gamelist.js"></script>
+  <script src="js/views/pipeline.js"></script>
+  <script src="js/views/shorts.js"></script>
+  <script src="js/views/ideas.js"></script>
+  <script src="js/views/deadlines.js"></script>
+  <script src="js/views/forgotten.js"></script>
+  <script src="js/views/archive.js"></script>
+  <script src="js/views/progress.js"></script>
+  <script src="js/views/progress-log.js"></script>
+  <script src="js/views/progress-vision.js"></script>
+  <script src="js/views/settings.js"></script>
+  <script>CC.app.start();</script>
+</body>
+</html>
