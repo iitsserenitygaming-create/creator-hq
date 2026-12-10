@@ -4,8 +4,10 @@
 // the `backend` object without rewriting the app.
 CC.COLLECTIONS = ['games', 'releases', 'projects', 'tasks', 'ideas', 'events', 'activity', 'alerts', 'meta',
   // Progression page: channels + their stat snapshots, the daily activity log, custom habits, vision board.
-  'channels', 'metrics', 'habitlog', 'habits', 'vision'];
-CC.SCHEMA_VERSION = 2; // v2 adds the Progression collections (new empty stores; existing data untouched)
+  'channels', 'metrics', 'habitlog', 'habits', 'vision',
+  // v3: creators I look up to (+ their follower history) and my achievements & wins.
+  'creators', 'creatorstats', 'wins'];
+CC.SCHEMA_VERSION = 3; // v2 adds the Progression collections, v3 creators + wins (new empty stores; existing data untouched)
 
 CC.store = (() => {
   const data = {};

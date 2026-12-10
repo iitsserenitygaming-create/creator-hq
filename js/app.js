@@ -133,6 +133,10 @@ CC.app = (() => {
     st.all('releases').forEach((r) => push('releases', r, '🚀', `Release · ${D.fmt(r.releaseDate)}`, hay(r.title, r.notes, r.genres, r.developer, r.publisher)));
     st.all('tasks').forEach((t) => push('tasks', t, '✅', `Task${t.done ? ' · Done' : ''}${t.dueDate ? ' · ' + D.fmt(t.dueDate) : ''}`, hay(t.title, t.notes)));
     st.all('events').forEach((e) => push('events', e, '📌', `Event · ${D.fmt(e.date)}`, hay(e.title, e.notes)));
+    // Creators and wins aren't drawer records: they carry their own way to open.
+    const openIn = (tab, fn) => () => { go('progress', { tab }); setTimeout(fn, 0); };
+    st.all('creators').forEach((c) => { if (hay(c.name, c.niche, c.tagline, c.keywords, c.notes, c.strengths, (c.accounts || []).map((a) => a.handle), (c.deals || []).map((d) => d.brand)).includes(q)) out.push({ rec: { title: c.name, archived: c.archived }, icon: '🌟', sub: `Creator${c.niche ? ' · ' + c.niche : ''}`, open: openIn('creators', () => CC.progressCreators.profile(c.id)) }); });
+    st.all('wins').filter((w) => w.kind === 'win').forEach((w) => { if (hay(w.title, w.note).includes(q)) out.push({ rec: { title: w.title }, icon: w.emoji || '🎉', sub: `Win · ${D.fmt(w.date)}`, open: openIn('wins', () => CC.progressWins.winForm(w)) }); });
     // Title matches first, then active before archived.
     return out.sort((a, b) => (b.rec.title.toLowerCase().includes(q) - a.rec.title.toLowerCase().includes(q)) || (!!a.rec.archived - !!b.rec.archived)).slice(0, 25);
   };
@@ -145,7 +149,7 @@ CC.app = (() => {
     searchIndex = Math.min(searchIndex, results.length - 1);
     results.forEach((r, i) => els.searchResults.appendChild(h('button', {
       class: ['search-item', i === searchIndex && 'active'], role: 'option',
-      onClick: () => { CC.drawer.open(r.coll, r.rec.id); els.searchResults.classList.remove('open'); },
+      onClick: () => { r.open ? r.open() : CC.drawer.open(r.coll, r.rec.id); els.searchResults.classList.remove('open'); },
     }, h('span', { class: 'search-icon' }, r.icon), h('span', null, h('div', { class: 'search-title' }, r.rec.title), h('div', { class: 'search-sub' }, r.sub)))));
   };
   const searchKeys = (e) => {
@@ -222,6 +226,7 @@ CC.app = (() => {
     st.subscribe(applyTheme);
     render();
     CC.sync.start();
+    CC.achievements.watch(); // celebrates milestones the moment they unlock
     // Offline support for the hosted version (service workers don't run from file://).
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Offline mode unavailable', err));

@@ -304,6 +304,8 @@ CC.views.progress = (() => {
     { key: 'growth', label: '📈 Growth' },
     { key: 'log', label: '🔥 Daily Log & Habits' },
     { key: 'vision', label: `✨ ${CC.VISION_YEAR_DEFAULT} Vision Board` },
+    { key: 'creators', label: '🌟 Creators I Love' },
+    { key: 'wins', label: '🏆 Achievements' },
   ];
   const render = (el) => {
     UI.tip.hide(); // the page is rebuilt on every change; don't leave a tooltip from the old DOM behind
@@ -314,6 +316,8 @@ CC.views.progress = (() => {
     el.appendChild(h('div', { class: 'toolbar' }, K().tabs(TABS, s.tab, (tab) => K().setViewState('progress', { tab }), 'Progression section')));
     if (s.tab === 'log') CC.progressLog.render(el);
     else if (s.tab === 'vision') CC.progressVision.render(el);
+    else if (s.tab === 'creators') CC.progressCreators.render(el);
+    else if (s.tab === 'wins') CC.progressWins.render(el);
     else renderGrowth(el);
   };
 
