@@ -663,6 +663,25 @@ textarea.input { resize: vertical; }
 .pg-quick:active { transform: scale(0.97); }
 .pg-quick-icon { font-size: 18px; }
 .pg-quick-n { margin-left: auto; background: var(--green); color: #06210f; font-size: 11px; font-weight: 800; border-radius: 99px; padding: 1px 7px; }
+/* Timer + day recap */
+.pg-timer-row { margin-top: 10px; display: flex; }
+.pg-timer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--green) 14%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--green) 45%, transparent); }
+.pg-timer > span:nth-child(2) { flex: 1; min-width: 160px; }
+.pg-timer-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); animation: pg-pulse 1.6s infinite; }
+@keyframes pg-pulse { 50% { opacity: 0.35; } }
+.pg-timer-clock { font-variant-numeric: tabular-nums; }
+.pg-recap-nav { gap: 6px; align-items: center; }
+.pg-recap-nav .input { width: auto; padding: 4px 8px; }
+.pg-timeline { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+.pg-tl-row { display: grid; grid-template-columns: 150px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); border: 0; text-align: left; color: inherit; font: inherit; width: 100%; }
+button.pg-tl-row:hover { background: var(--surface-3); }
+.pg-tl-row.is-auto { background: transparent; padding: 5px 10px; font-size: 13px; }
+.pg-tl-time { font-weight: 700; font-size: 13px; color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pg-tl-what { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.pg-tl-dur { font-weight: 750; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pg-recap-auto { margin-top: 10px; }
+.pg-recap-auto summary { cursor: pointer; font-weight: 650; color: var(--muted); font-size: 13px; }
+@media (max-width: 600px) { .pg-tl-row { grid-template-columns: 1fr auto; } .pg-tl-time { grid-column: 1 / -1; } }
 .pg-two { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .pg-habits { display: flex; flex-direction: column; gap: 4px; overflow-x: auto; }
 .pg-habit-row { display: grid; grid-template-columns: minmax(110px, 1fr) repeat(var(--days), 30px) 26px; gap: 4px; align-items: center; }

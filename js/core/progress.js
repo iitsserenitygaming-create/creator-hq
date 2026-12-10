@@ -7,8 +7,10 @@
 //   metrics   { id: m_<channelId>_<date>, channelId, date, followers, views, posts, watchHours, revenue, note }
 //             One snapshot per channel per day (deterministic id), so logging the same day twice updates it and
 //             two devices logging the same day can't create duplicates.
-//   habitlog  { id, date, kind, platforms[], channelId, title, count, note, image, width, height }
+//   habitlog  { id, date, kind, platforms[], channelId, title, count, note, image, width, height, start, end }
 //             – things you did (uploads, Shorts…). `image` is an optional JPEG data URL (e.g. the thumbnail).
+//             `start`/`end` are optional local 'HH:MM' times ("I edited 2 PM – 5:30 PM"); end < start = past midnight.
+//   meta/logTimer { kind, title, startedAt } – a running "I'm working on this now" timer (synced, one at a time).
 //             Habit check-ins are also stored here: { id: h_<habitId>_<date>, kind: 'habit', habitId, date }.
 //   habits    { id, name, icon, perWeek, order, archived }
 //   vision    { id, year, kind: 'photo'|'note'|'goal'|'intro', image, caption, text, done,
@@ -147,6 +149,55 @@ CC.progress = (() => {
     return st.put('habitlog', next);
   };
   const removeActivity = (id) => st.remove('habitlog', id);
+
+  // ---- Time tracking ------------------------------------------------------------------------------------------
+  const pad = (n) => String(n).padStart(2, '0');
+  const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const toMin = (t) => { const [a, b] = String(t).split(':').map(Number); return a * 60 + (b || 0); };
+  // Minutes an entry covers, or null when it has no start/end. An end before the start means it ran past midnight.
+  const minutesOf = (e) => {
+    if (!e.start || !e.end) return null;
+    const m = toMin(e.end) - toMin(e.start);
+    return m < 0 ? m + 1440 : m;
+  };
+  const fmtDuration = (m) => {
+    if (m == null) return '';
+    const hrs = Math.floor(m / 60);
+    const mins = Math.round(m % 60);
+    return hrs ? `${hrs}h${mins ? ` ${mins}m` : ''}` : `${mins}m`;
+  };
+  const timer = () => st.get('meta', 'logTimer') || null;
+  const startTimer = ({ kind = 'editing', title = '' } = {}) => st.put('meta', { id: 'logTimer', kind, title, startedAt: now() });
+  const cancelTimer = () => st.remove('meta', 'logTimer');
+  // Stops the timer and saves it as a log entry on the day it started, with its start and end times.
+  const stopTimer = (extra = {}) => {
+    const t = timer();
+    if (!t) return null;
+    const from = new Date(t.startedAt);
+    const to = D.now();
+    cancelTimer();
+    const info = CC.byKey(CC.LOG_KINDS, t.kind) || {};
+    return logActivity({ kind: t.kind, title: t.title, platforms: [...(info.platforms || [])], date: D.toKey(from), start: hhmm(from), end: hhmm(to), ...extra });
+  };
+  // Everything for one day: log entries in time order (timed ones first), time spent per kind, and what the app
+  // itself recorded that day (project stage moves, thumbnails, completed tasks…) so un-logged work still shows.
+  const dayRecap = (date) => {
+    const entries = logEntries().filter((e) => e.date === date)
+      .sort((a, b) => (a.start && b.start ? (a.start < b.start ? -1 : 1) : a.start ? -1 : b.start ? 1 : a.createdAt < b.createdAt ? -1 : 1));
+    const minutesByKind = {};
+    let minutes = 0;
+    entries.forEach((e) => { const m = minutesOf(e); if (m) { minutes += m; minutesByKind[e.kind] = (minutesByKind[e.kind] || 0) + m; } });
+    const QUIET = /^(Deadline|Scheduled for|Unscheduled|Linked to|Due date|Release date)/; // planning noise, not "work done"
+    const auto = st.all('activity')
+      .filter((a) => a.at && D.toKey(new Date(a.at)) === date && !QUIET.test(a.message || ''))
+      .map((a) => {
+        const rec = st.get(a.coll, a.entityId);
+        return { ...a, time: hhmm(new Date(a.at)), name: rec ? rec.title || rec.text || rec.name || '' : '', type: rec && rec.type };
+      })
+      .filter((a) => a.name)
+      .sort((a, b) => (a.at < b.at ? -1 : 1));
+    return { entries, minutes, minutesByKind, summary: summary(date, date), auto };
+  };
 
   // ---- Habits -----------------------------------------------------------------------------------------------
   const habits = ({ includeArchived = false } = {}) => st.all('habits').filter((x) => includeArchived || !x.archived).sort(byOrder);
@@ -321,6 +372,7 @@ CC.progress = (() => {
     channels, createChannel, updateChannel, deleteChannel, reorderChannels,
     snapshots, logMetrics, deleteSnapshot, series, latest, change, goalInfo, lastLoggedDate,
     logEntries, logActivity, updateActivity, removeActivity,
+    minutesOf, fmtDuration, timer, startTimer, stopTimer, cancelTimer, dayRecap,
     habits, createHabit, updateHabit, deleteHabit, isChecked, toggleHabit, habitWeekCount, habitStreak,
     dayTotals, publishStreak, activeStreak, summary,
     visionItems, visionYears, addVision, updateVision, removeVision, reorderVision, introFor, setIntro, goalProgress,

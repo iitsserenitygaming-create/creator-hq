@@ -28,6 +28,8 @@ CC.progressLog = (() => {
     const chanSel = select([{ key: '', label: '— Any / not specific —' }, ...chans.map((c) => ({ key: c.id, label: `${CC.platformInfo(c.platform).icon} ${c.name}` }))], v.channelId || '');
     const titleIn = h('input', { class: 'input', value: v.title || '', placeholder: 'What was it? e.g. "House 2 part 3", "Jump scare clip"' });
     const dateIn = h('input', { class: 'input', type: 'date', value: v.date || D.today() });
+    const startIn = h('input', { class: 'input', type: 'time', value: v.start || '' });
+    const endIn = h('input', { class: 'input', type: 'time', value: v.end || '' });
     const countIn = h('input', { class: 'input', type: 'number', min: 1, step: 1, value: v.count || 1, inputmode: 'numeric' });
     const noteIn = h('textarea', { class: 'input', rows: 2, value: v.note || '', placeholder: 'Optional note — how it went, what to try next…' });
 
@@ -80,6 +82,8 @@ CC.progressLog = (() => {
       body: h('div', { class: 'form-grid' },
         h('div', { class: 'form-cell half' }, field('What', kindSel)),
         h('div', { class: 'form-cell half' }, field('When', dateIn)),
+        h('div', { class: 'form-cell half' }, field('From', startIn, 'Optional — e.g. when you started editing')),
+        h('div', { class: 'form-cell half' }, field('To', endIn, 'Optional — when you stopped')),
         h('div', { class: 'form-cell' }, field('Posted to', platHost, 'Pick every platform it went to')),
         h('div', { class: 'form-cell' }, field('Title', titleIn)),
         h('div', { class: 'form-cell' }, field('Thumbnail / screenshot', picHost, 'Optional — so you can see what you dropped that day')),
@@ -91,7 +95,7 @@ CC.progressLog = (() => {
         { label: 'Cancel', run: (close) => close() },
         { label: existing ? 'Save' : 'Log it', primary: true, run: (close) => {
           if (loading) return toast('Still adding the image — one sec…');
-          const vals = { kind, date: dateIn.value || D.today(), platforms, channelId: chanSel.value || null, title: titleIn.value.trim(), count: countIn.value, note: noteIn.value.trim(), ...picVals() };
+          const vals = { kind, date: dateIn.value || D.today(), platforms, channelId: chanSel.value || null, title: titleIn.value.trim(), count: countIn.value, start: startIn.value || null, end: endIn.value || null, note: noteIn.value.trim(), ...picVals() };
           if (existing) P.updateActivity(existing.id, vals);
           else P.logActivity(vals);
           close();
@@ -272,7 +276,8 @@ CC.progressLog = (() => {
           h('button', { class: 'row-main', onClick: () => logForm({}, e) },
             h('span', { class: 'row-icon' }, kindInfo(e.kind).icon),
             h('span', { class: 'row-verb' }, kindInfo(e.kind).short + (e.count > 1 ? ` ×${e.count}` : '')),
-            h('span', { class: 'row-title' }, e.title || h('span', { class: 'muted-text' }, kindInfo(e.kind).label))),
+            h('span', { class: 'row-title' }, e.title || h('span', { class: 'muted-text' }, kindInfo(e.kind).label)),
+            timeRange(e) ? h('span', { class: 'muted-text sm' }, `${timeRange(e)}${P.minutesOf(e) ? ` · ${P.fmtDuration(P.minutesOf(e))}` : ''}`) : null),
           e.channelId && chanName(e.channelId) ? badge(chanName(e.channelId), 'muted') : null,
           CC.ui.platformIcons(e.platforms),
           e.image ? null : h('button', { class: 'icon-btn sm', title: 'Add thumbnail', 'aria-label': 'Add thumbnail', onClick: () => addThumbTo(e) }, '🖼️'),
@@ -281,6 +286,76 @@ CC.progressLog = (() => {
             toast('Entry deleted', { action: { label: 'Undo', run: () => st.put('habitlog', e) } });
           } }, '✕')))))),
       entries.length > shown.length ? h('button', { class: 'btn btn-ghost btn-sm', onClick: () => K().setViewState('progress', { logLimit: (s.logLimit || 30) + 50 }) }, `Show more (${entries.length - shown.length} older)`) : null);
+  };
+
+  // ---- Time helpers ---------------------------------------------------------------------------------------------
+  const timeRange = (e) => (e.start && e.end ? `${D.fmtTime(e.start)} – ${D.fmtTime(e.end)}` : e.start ? `from ${D.fmtTime(e.start)}` : e.end ? `until ${D.fmtTime(e.end)}` : '');
+  const elapsed = (iso) => P.fmtDuration(Math.max(0, Math.floor((D.now() - new Date(iso)) / 60000)));
+  const clockOf = (iso) => { const d = new Date(iso); return D.fmtTime(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`); };
+
+  // ---- Timer ("I'm editing right now") ---------------------------------------------------------------------------
+  const timerForm = () => {
+    const kindSel = select(CC.LOG_KINDS.map((k) => ({ key: k.key, label: `${k.icon} ${k.label}` })), 'editing');
+    const titleIn = h('input', { class: 'input', placeholder: 'Optional — e.g. "House 2 part 3"' });
+    modal({
+      title: '⏱️ Start a timer', body: h('div', { class: 'form-grid' },
+        h('div', { class: 'form-cell' }, field('What are you working on?', kindSel)),
+        h('div', { class: 'form-cell' }, field('On what', titleIn, 'When you stop, it is saved to your log with the start and end time'))),
+      actions: [
+        { label: 'Cancel', run: (c) => c() },
+        { label: 'Start', primary: true, run: (c) => { P.startTimer({ kind: kindSel.value, title: titleIn.value.trim() }); c(); toast('⏱️ Timer started — stop it when you\'re done', { tone: 'success' }); } },
+      ],
+    });
+  };
+  const timerBar = () => {
+    const t = P.timer();
+    if (!t) return h('button', { class: 'btn btn-ghost btn-sm', onClick: timerForm }, '⏱️ Start a timer');
+    const k = kindInfo(t.kind);
+    const clock = h('b', { class: 'pg-timer-clock' }, elapsed(t.startedAt));
+    const tick = setInterval(() => { if (!clock.isConnected) clearInterval(tick); else clock.textContent = elapsed(t.startedAt); }, 20000);
+    return h('div', { class: 'pg-timer' },
+      h('span', { class: 'pg-timer-dot', 'aria-hidden': 'true' }),
+      h('span', null, `${k.icon} ${k.short}${t.title ? ` — ${t.title}` : ''}`, h('span', { class: 'muted-text sm' }, ` · since ${clockOf(t.startedAt)} · `), clock),
+      h('button', { class: 'btn btn-primary btn-sm', onClick: () => { const e = P.stopTimer(); if (e) toast(`✅ Saved: ${k.short} ${timeRange(e)} (${P.fmtDuration(P.minutesOf(e))})`, { tone: 'success' }); } }, '■ Stop & save'),
+      h('button', { class: 'btn btn-ghost btn-sm', onClick: async () => { if (await confirm('Throw this timer away without saving it?', { okLabel: 'Discard' })) P.cancelTimer(); } }, 'Discard'));
+  };
+
+  // ---- Day recap ("what did I do on this day?") -------------------------------------------------------------------
+  let recapDate = null; // the day being looked at; not saved, so the page opens on today
+  const dayRecap = () => {
+    const today = D.today();
+    const date = recapDate && recapDate <= today ? recapDate : today;
+    const go = (d) => { recapDate = d > today ? today : d; CC.app.render(); };
+    const r = P.dayRecap(date);
+    const kinds = Object.entries(r.summary.kinds).sort((a, b) => b[1] - a[1]);
+    const dateIn = h('input', { class: 'input input-sm', type: 'date', value: date, max: today, 'aria-label': 'Pick a day', onChange: (e) => e.target.value && go(e.target.value) });
+    const empty = !r.entries.length && !r.auto.length;
+    return h('section', { class: 'panel' },
+      CC.ui.sectionHead(`📆 ${date === today ? 'Today' : D.fmt(date, { weekday: true })} recap`,
+        h('div', { class: 'row pg-recap-nav' },
+          h('button', { class: 'icon-btn sm', 'aria-label': 'Previous day', onClick: () => go(D.addDays(date, -1)) }, '‹'),
+          dateIn,
+          h('button', { class: 'icon-btn sm', 'aria-label': 'Next day', disabled: date >= today, onClick: () => go(D.addDays(date, 1)) }, '›'),
+          date !== today ? h('button', { class: 'btn btn-ghost btn-sm', onClick: () => go(today) }, 'Today') : null)),
+      empty ? h('p', { class: 'muted-text' }, date === today
+        ? 'Nothing yet today. Log something above, or start a timer while you work. Changes you make to projects show up here too.'
+        : 'Nothing was logged on this day.') : null,
+      !empty ? h('div', { class: 'chip-row' },
+        r.minutes ? badge(`⏱️ ${P.fmtDuration(r.minutes)} tracked`, 'green') : null,
+        Object.entries(r.minutesByKind).sort((a, b) => b[1] - a[1]).map(([k, m]) => badge(`${kindInfo(k).icon} ${P.fmtDuration(m)} ${kindInfo(k).short.toLowerCase()}`, 'muted')),
+        kinds.filter(([k]) => !r.minutesByKind[k]).map(([k, n]) => badge(`${kindInfo(k).icon} ${n} ${kindInfo(k).short}${n === 1 ? '' : 's'}`, 'muted'))) : null,
+      r.entries.length ? h('div', { class: 'pg-timeline' }, r.entries.map((e) => h('button', { class: 'pg-tl-row', onClick: () => logForm({}, e) },
+        h('span', { class: 'pg-tl-time' }, timeRange(e) || h('span', { class: 'muted-text' }, 'no time')),
+        h('span', { class: 'pg-tl-what' }, h('span', { class: 'row-icon' }, kindInfo(e.kind).icon),
+          h('b', null, kindInfo(e.kind).short + (e.count > 1 ? ` ×${e.count}` : '')),
+          e.title ? h('span', null, e.title) : null,
+          CC.ui.platformIcons(e.platforms)),
+        h('span', { class: 'pg-tl-dur' }, P.fmtDuration(P.minutesOf(e)))))) : null,
+      r.auto.length ? h('details', { class: 'pg-recap-auto', open: !r.entries.length },
+        h('summary', null, `🤖 Also done in the app (${r.auto.length})`),
+        h('div', { class: 'pg-timeline' }, r.auto.map((a) => h('div', { class: 'pg-tl-row is-auto' },
+          h('span', { class: 'pg-tl-time' }, D.fmtTime(a.time)),
+          h('span', { class: 'pg-tl-what' }, a.type ? h('span', { class: 'row-icon' }, CC.typeInfo(a.type).icon || '•') : null, h('b', null, a.name), h('span', { class: 'muted-text' }, a.message)))))) : null);
   };
 
   const render = (el) => {
@@ -297,7 +372,9 @@ CC.progressLog = (() => {
     el.appendChild(h('section', { class: 'panel pg-quicklog' },
       CC.ui.sectionHead('What did you do today?', todays.total ? badge(`${todays.total} logged today`, 'green') : null),
       h('div', { class: 'pg-quick-grid' }, CC.LOG_KINDS.map((k) => h('button', { class: 'pg-quick', onClick: () => logForm({ kind: k.key }) },
-        h('span', { class: 'pg-quick-icon' }, k.icon), h('span', null, k.label), todays.kinds[k.key] ? h('span', { class: 'pg-quick-n' }, todays.kinds[k.key]) : null)))));
+        h('span', { class: 'pg-quick-icon' }, k.icon), h('span', null, k.label), todays.kinds[k.key] ? h('span', { class: 'pg-quick-n' }, todays.kinds[k.key]) : null))),
+      h('div', { class: 'pg-timer-row' }, timerBar())));
+    el.appendChild(dayRecap());
 
     el.appendChild(h('div', { class: 'stat-grid' },
       h('div', { class: ['stat', !streak && 'is-zero', streak && 'stat-orange'] }, h('span', { class: 'stat-icon' }, '🔥'), h('span', { class: 'stat-value' }, streak), h('span', { class: 'stat-label' }, 'Day streak (anything logged)')),
