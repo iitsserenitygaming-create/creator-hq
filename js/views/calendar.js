@@ -35,7 +35,14 @@ CC.views.calendar = (() => {
     });
     if (!projectFilterOn || (typeF && typeF.startsWith('event:'))) {
       st.all('events').filter((e) => D.inRange(e.date, from, to) && (!typeF || typeF === 'event:' + e.kind)).forEach((e) => {
-        const k = CC.byKey(CC.EVENT_KINDS, e.kind) || CC.EVENT_KINDS[2];
+        const k = CC.byKey(CC.EVENT_KINDS, e.kind) || CC.byKey(CC.EVENT_KINDS, 'custom');
+        if (e.kind === 'work') {
+          if (s.showWork === false && typeF !== 'event:work') return;
+          const hrs = L.shiftHours(e);
+          const span = e.time && e.endTime ? `–${D.fmtTime(e.endTime)}` : '';
+          out.push({ coll: 'events', id: e.id, kind: 'work', date: e.date, time: e.time, timeSuffix: span, title: `${hrs != null ? L.fmtHours(hrs) : 'hours?'} · ${e.title}`, icon: k.icon, color: k.color, typeLabel: k.label, rec: e, done: false, level: 'none' });
+          return;
+        }
         out.push({ coll: 'events', id: e.id, kind: 'event', date: e.date, time: e.time, title: e.title, icon: k.icon, color: k.color, typeLabel: k.label, rec: e, done: false, level: 'none' });
       });
     }
@@ -66,7 +73,7 @@ CC.views.calendar = (() => {
       onContextmenu: (ev) => e.coll === 'projects' && CC.components.projectMenu(ev, e.rec),
     },
       h('span', { class: 'cal-icon' }, e.icon),
-      h('span', { class: 'cal-text' }, e.time ? h('span', { class: 'cal-time' }, D.fmtTime(e.time)) : null, e.title));
+      h('span', { class: 'cal-text' }, e.time ? h('span', { class: 'cal-time' }, D.fmtTime(e.time) + (e.timeSuffix || '')) : null, e.title));
     // Projects can carry their thumbnail picture; drop an image file on the card to add or replace it.
     if (e.coll === 'projects' && e.kind === 'scheduled') {
       if (e.rec.thumbImage) {
@@ -89,7 +96,8 @@ CC.views.calendar = (() => {
         e.coll === 'projects' ? CC.ui.thumbBadge(e.rec) : null,
         e.kind === 'logged' ? CC.ui.platformIcons(e.rec.platforms) : null,
         e.kind === 'logged' ? badge('PUBLISHED', 'green') : null,
-        !['event', 'release', 'logged'].includes(e.kind) ? CC.ui.urgencyBadge(e.kind === 'task' ? e.rec.dueDate : L.projectDue(e.rec), e.done) : null));
+        e.kind === 'work' && e.rec.notes ? h('span', { class: 'muted-text sm' }, e.rec.notes.slice(0, 80)) : null,
+        !['event', 'work', 'release', 'logged'].includes(e.kind) ? CC.ui.urgencyBadge(e.kind === 'task' ? e.rec.dueDate : L.projectDue(e.rec), e.done) : null));
     }
     return el;
   };
@@ -163,6 +171,7 @@ CC.views.calendar = (() => {
     { label: 'Recording session', icon: '🎙️', run: () => CC.components.newTask({ kind: 'recording', dueDate: day }) },
     { label: 'Editing task', icon: '🎞️', run: () => CC.components.newTask({ kind: 'editing', dueDate: day }) },
     { label: 'Thumbnail task', icon: '🖼️', run: () => CC.components.newTask({ kind: 'thumbnail', dueDate: day }) },
+    { label: 'Work shift', icon: '💼', run: () => CC.components.newWorkShift({ date: day }) },
     { label: 'Personal / Unavailable', icon: '🌙', run: () => CC.components.newEvent({ kind: 'personal', date: day }) },
     { label: 'Custom event', icon: '📌', run: () => CC.components.newEvent({ kind: 'custom', date: day }) },
   ]);
@@ -209,6 +218,20 @@ CC.views.calendar = (() => {
       h('div', { class: 'row' },
         h('label', { class: 'check-label sm' }, h('input', { type: 'checkbox', class: 'check', checked: s.showReleases, onChange: (e) => K().setViewState('calendar', { showReleases: e.target.checked }) }), 'Game releases'),
         h('label', { class: 'check-label sm' }, h('input', { type: 'checkbox', class: 'check', checked: s.showDone, onChange: (e) => K().setViewState('calendar', { showDone: e.target.checked }) }), 'Show done'))));
+    // Hours worked at the day job over the period on screen (the month itself, not the spill-over days).
+    const range = s.view === 'month' ? [D.startOfMonth(s.date), D.addDays(D.addMonths(s.date, 1), -1)]
+      : s.view === 'week' ? (() => { const ws = D.startOfWeek(s.date, CC.settings().weekStartsOn); return [ws, D.addDays(ws, 6)]; })() : [s.date, s.date];
+    const work = L.workSummary(range[0], range[1]);
+    const period = s.view === 'month' ? 'this month' : s.view === 'week' ? 'this week' : 'this day';
+    el.appendChild(h('div', { class: 'work-bar' },
+      h('span', { class: 'work-bar-icon' }, '💼'),
+      work.shifts
+        ? h('span', null, 'Worked ', h('strong', null, L.fmtHours(Math.round(work.hours * 10) / 10) || '0h'), ` ${period} · ${work.days} day${work.days === 1 ? '' : 's'}`,
+          work.unknown ? h('span', { class: 'muted-text' }, ` · ${work.unknown} shift${work.unknown === 1 ? '' : 's'} without hours`) : null)
+        : h('span', { class: 'muted-text' }, `No work shifts logged ${period}.`),
+      h('div', { class: 'spacer' }),
+      h('label', { class: 'check-label sm' }, h('input', { type: 'checkbox', class: 'check', checked: s.showWork !== false, onChange: (e) => K().setViewState('calendar', { showWork: e.target.checked }) }), 'Show shifts'),
+      h('button', { class: 'btn btn-ghost btn-sm', onClick: () => CC.components.newWorkShift({ date: s.view === 'day' ? s.date : D.today() }) }, '＋ Log shift')));
     el.appendChild(h('div', { class: 'legend' }, CC.PROJECT_TYPES.filter((t) => t.key !== 'other').map((t) => h('span', { class: 'legend-item', style: { '--type-color': t.color } }, t.icon, ' ', t.short || t.label))));
     el.appendChild(h('div', { class: 'cal-layout' },
       s.view === 'month' ? monthView(s) : s.view === 'week' ? weekView(s) : dayView(s),

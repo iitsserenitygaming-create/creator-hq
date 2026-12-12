@@ -36,6 +36,8 @@ CC.TASK_KINDS = [
 ];
 
 CC.EVENT_KINDS = [
+  // A shift at the day job: start/end times (+ optional unpaid break) give the hours; `hours` is used when the times aren't known.
+  { key: 'work', label: 'Work shift', icon: '💼', color: '#06b6d4' },
   { key: 'personal', label: 'Personal / Unavailable', icon: '🌙', color: '#94a3b8' },
   { key: 'collab', label: 'Collaboration', icon: '🤝', color: '#8b5cf6' },
   { key: 'custom', label: 'Custom', icon: '📌', color: '#64748b' },

@@ -328,7 +328,23 @@ CC.drawer = (() => {
     ];
   };
   const renderEvent = (e) => {
-    const kind = CC.byKey(CC.EVENT_KINDS, e.kind) || CC.EVENT_KINDS[2];
+    const kind = CC.byKey(CC.EVENT_KINDS, e.kind) || CC.byKey(CC.EVENT_KINDS, 'custom');
+    if (e.kind === 'work') {
+      const hrs = CC.logic.shiftHours(e);
+      const num = (key, ph) => h('input', { class: 'input', type: 'number', min: 0, step: 'any', value: e[key] ?? '', placeholder: ph, dataset: { fkey: fkey(key) }, onChange: (ev) => save({ [key]: ev.target.value === '' ? null : ev.target.value }) });
+      return [
+        head(e, kind.icon, 'title', [badge(kind.label, 'stage'), hrs != null ? badge(CC.logic.fmtHours(hrs), 'green') : badge('hours?', 'plain')]),
+        h('div', { class: 'dgrid' },
+          fld('Kind', sel(e, 'kind', CC.EVENT_KINDS.map((k) => ({ key: k.key, label: `${k.icon} ${k.label}` })))),
+          fld('Date', dateIn(e, 'date')),
+          fld('Start', dateIn(e, 'time', 'time')),
+          fld('End', dateIn(e, 'endTime', 'time')),
+          fld('Unpaid break (min)', num('breakMins', '0')),
+          fld('Hours', e.time && e.endTime ? h('span', { class: 'ro' }, `${CC.logic.fmtHours(hrs)} (from the times)`) : num('hours', 'e.g. 6.5'))),
+        section('Notes', area(e, 'notes', { rows: 4 })),
+        h('div', { class: 'drawer-foot' }, h('button', { class: 'btn btn-ghost', onClick: async () => { if (await confirm(`Delete this ${D.fmt(e.date)} shift?`, { okLabel: 'Delete' })) { A.deleteRecord('events', e.id); close(); } } }, '🗑️ Delete')),
+      ];
+    }
     return [
       head(e, kind.icon, 'title', [badge(kind.label, 'stage')]),
       h('div', { class: 'dgrid' },

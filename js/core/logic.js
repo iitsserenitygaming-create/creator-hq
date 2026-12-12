@@ -337,7 +337,30 @@ CC.logic = (() => {
     return { idea: 'Plan', planning: 'Plan', ready_to_record: 'Record', recorded: 'Edit', editing: 'Edit', edited: 'Finish thumbnail', thumbnail: 'Finish thumbnail', ready: 'Schedule', scheduled: 'Upload / publish' }[p.status] || CC.stageLabel(next, p.type);
   };
 
+  // ---- Work shifts (events with kind 'work') ---------------------------------------------------------------
+  // Hours come from start → end minus the break; an end earlier than the start is an overnight shift.
+  // Without both times, the manually typed `hours` is used. Returns null when nothing is known.
+  const toMin = (t) => { const [hh, mm] = String(t).split(':').map(Number); return hh * 60 + (mm || 0); };
+  const shiftHours = (e) => {
+    if (e.time && e.endTime) {
+      let mins = toMin(e.endTime) - toMin(e.time);
+      if (mins <= 0) mins += 24 * 60;
+      mins -= Math.max(0, Number(e.breakMins) || 0);
+      return Math.max(0, Math.round(mins / 6) / 10);
+    }
+    const n = parseFloat(e.hours);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const fmtHours = (n) => (n == null ? '' : `${Number.isInteger(n) ? n : n.toFixed(1).replace(/\.0$/, '')}h`);
+  const workShifts = (from, to) => CC.store.all('events').filter((e) => e.kind === 'work' && D.inRange(e.date, from, to));
+  const workSummary = (from, to) => {
+    const shifts = workShifts(from, to);
+    const days = new Set(shifts.map((e) => e.date));
+    return { shifts: shifts.length, days: days.size, hours: shifts.reduce((a, e) => a + (shiftHours(e) || 0), 0), unknown: shifts.filter((e) => shiftHours(e) == null).length };
+  };
+
   return {
+    shiftHours, fmtHours, workShifts, workSummary,
     todayFocus, focusVerb,
     family, isShortForm, isProjectDone, isProjectActive, activeProjects, projectDue, stageDate,
     urgencyLevel, urgencyLabel, deadlineItems, quadrantOf, autoUrgent,

@@ -289,6 +289,29 @@
     onSubmit: (v) => openCreated('events', A.createEvent(v), 'Event'),
   });
 
+  // Work shift (day job). Pre-fills the times of the most recent shift, since shifts tend to repeat.
+  const newWorkShift = (preset = {}) => {
+    const last = st.all('events').filter((e) => e.kind === 'work').sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
+    const values = { title: last?.title || 'Work', date: D.today(), time: last?.time || null, endTime: last?.endTime || null, breakMins: last?.breakMins || null, ...preset };
+    formModal({
+      title: '💼 Log a Work Shift', values, wide: false, submitLabel: 'Save shift',
+      schema: [
+        { key: 'title', label: 'Job / title', required: true, placeholder: 'e.g. Work, Target, Café' },
+        { key: 'date', label: 'Date', type: 'date', required: true },
+        { key: 'time', label: 'Start', type: 'time', half: true },
+        { key: 'endTime', label: 'End', type: 'time', half: true },
+        { key: 'breakMins', label: 'Unpaid break (minutes)', type: 'number', half: true, placeholder: '0' },
+        { key: 'hours', label: 'Or just the hours', type: 'number', half: true, placeholder: 'e.g. 6.5', hint: 'If you don’t remember the times' },
+        { key: 'notes', label: 'Notes', type: 'textarea' },
+      ],
+      onSubmit: (v) => {
+        const e = A.createEvent({ ...v, kind: 'work' });
+        const hrs = CC.logic.shiftHours(e);
+        toast(`Shift saved${hrs != null ? ` · ${CC.logic.fmtHours(hrs)}` : ''}`, { tone: 'success', action: { label: 'Open', run: () => CC.drawer.open('events', e.id) } });
+      },
+    });
+  };
+
   // Release → schedule stream / recording (Scenario D)
   const scheduleFromRelease = (r, type = 'stream') => {
     const defaultDate = r.releaseDate >= D.today() ? r.releaseDate : D.addDays(D.today(), 1);
@@ -322,6 +345,7 @@
     { label: 'New Editing Task', icon: '🎞️', run: () => newTask({ kind: 'editing' }) },
     { label: 'New Deadline', icon: '⏰', run: () => newTask({ kind: 'deadline' }) },
     { label: 'New Calendar Event', icon: '📌', run: () => newEvent() },
+    { label: 'Log Work Shift', icon: '💼', run: () => newWorkShift() },
   ];
 
   // ---- Project thumbnail pictures --------------------------------------------------------------------------
@@ -368,6 +392,6 @@
   CC.components = {
     pickImageFile, attachThumb, chooseThumb, removeThumb, thumbUrl, thumbDropTarget,
     projectCard, projectMenu, projectMenuItems, taskRow, form, formModal, scheduleProject, changeDeadline, createShortFlow,
-    archiveProject, newProject, newIdea, newGame, newRelease, newTask, newEvent, scheduleFromRelease, releaseSchema, QUICK_ADD, opts,
+    archiveProject, newProject, newIdea, newGame, newRelease, newTask, newEvent, newWorkShift, scheduleFromRelease, releaseSchema, QUICK_ADD, opts,
   };
 })();

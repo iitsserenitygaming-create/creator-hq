@@ -893,3 +893,8 @@ button.pg-tl-row:hover { background: var(--surface-3); }
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 300; overflow: hidden; }
 .confetti i { position: absolute; top: -12px; width: 8px; height: 13px; border-radius: 2px; animation: confetti-fall linear forwards; }
 @keyframes confetti-fall { to { transform: translate(var(--drift), 105vh) rotate(var(--spin)); opacity: 0.9; } }
+
+/* Work shifts (day job) on the Content Calendar */
+.work-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, #06b6d4 10%, var(--surface)); border-left: 3px solid #06b6d4; }
+.work-bar-icon { font-size: 16px; }
+.cal-item.kind-work { background: repeating-linear-gradient(135deg, color-mix(in srgb, #06b6d4 16%, var(--surface)) 0 8px, color-mix(in srgb, #06b6d4 10%, var(--surface)) 8px 16px); }
